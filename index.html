@@ -124,6 +124,33 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
 .toast.on{transform:translate(-50%,0);opacity:1}
 .fine{color:#5c6356;font-size:11px;line-height:1.5;margin:0}
 
+.pulse{background:var(--panel);padding:16px;border:1px solid #2d3326;display:flex;flex-direction:column;gap:8px}
+.pulse .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pulse b{font-family:var(--display);font-size:44px;font-weight:900;line-height:1;color:var(--ecg,#b4f000);font-variant-numeric:tabular-nums}
+.pulse b small{font-size:18px;margin-left:4px}
+.pulse span{color:#c9d1bd;font-size:14px;text-align:right}
+#ecg{width:100%;height:90px;display:block;background:linear-gradient(#ffffff08 1px,transparent 1px) 0 0/100% 15px,linear-gradient(90deg,#ffffff08 1px,transparent 1px) 0 0/15px 100%}
+
+.pour{font:900 24px var(--display);text-transform:uppercase;letter-spacing:.05em;background:transparent;color:var(--green);border:3px solid var(--green);padding:18px;cursor:pointer;width:100%;
+  user-select:none;-webkit-user-select:none;touch-action:none;position:relative;overflow:hidden}
+.pour::before{content:"";position:absolute;inset:0;background:var(--green);transform:scaleX(0);transform-origin:left;z-index:-1}
+.pour.on{color:var(--ink);animation:shake .25s infinite}
+.pour.on::before{transform:scaleX(1);transition:transform 2s linear}
+.pour:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+#flash{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  background:var(--green);color:var(--ink);pointer-events:none;opacity:0;text-align:center;padding:24px}
+#flash small{font:700 16px var(--receipt);letter-spacing:.2em}
+#flash b{font:900 clamp(48px,15vw,96px)/.9 var(--display);text-transform:uppercase}
+#flash.on{animation:flash 1.4s cubic-bezier(.2,.8,.2,1) both}
+@keyframes flash{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:scale(.9)}}
+
+.count.glitch{animation:glitch 1.2s steps(2) infinite}
+@keyframes glitch{0%,86%{text-shadow:0 0 calc(var(--heat)*40px) rgba(180,240,0,.55)}88%{text-shadow:-4px 0 #ff2a6d,4px 0 #00e5ff;transform:translateX(2px)}92%{text-shadow:3px 0 #ff2a6d,-3px 0 #00e5ff;transform:translateX(-3px) skewX(6deg)}96%{transform:none}}
+body.monster .wrap{animation:hue 1.2s linear infinite}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+body.monster .count{animation:pop .3s infinite}
+
 @media (max-width:420px){.split,.stats{grid-template-columns:1fr}.money input{font-size:44px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -133,7 +160,7 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
 
 <main class="wrap" id="app">
   <div class="top">
-    <h1>Monster Rechner<small>ceny z Edeki, emocje własne</small></h1>
+    <h1 id="title">Monster Rechner<small>ceny z Edeki, emocje własne</small></h1>
     <button class="icon-btn" id="snd" type="button" aria-pressed="true">Dźwięk: wł.</button>
   </div>
 
@@ -155,6 +182,8 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
       <div><span>Monster 0,5 l</span><span id="l-can">1,59 €</span></div>
       <div id="l-pf-row"><span>Pfand (kaucja)</span><span id="l-pf">0,25 €</span></div>
       <div class="sum"><span>1 puszka</span><span id="l-sum">1,84 €</span></div>
+      <div><span id="l-qty">0 x 1,84 €</span><span id="l-tot">0,00 €</span></div>
+      <div id="l-back-row"><span>Zwrot Pfandu</span><span id="l-back">0,00 €</span></div>
     </div>
     <label class="pfand"><input id="pf" type="checkbox" checked> Wliczaj Pfand do ceny</label>
     <div class="barcode" aria-hidden="true"></div>
@@ -174,7 +203,14 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
   </section>
 
   <div class="cans" id="cans"></div>
-  <p class="tip">Stuknij puszkę, żeby ją otworzyć.</p>
+  <p class="tip" id="tip">Stuknij puszkę, żeby ją otworzyć.</p>
+
+  <button class="pour" id="pour" type="button">Trzymaj, żeby lać</button>
+
+  <section class="pulse" aria-label="Puls">
+    <div class="row"><b id="bpm">72<small>BPM</small></b><span id="bpm-t">spokojnie</span></div>
+    <canvas id="ecg" aria-hidden="true"></canvas>
+  </section>
 
   <section class="split" aria-label="Podsumowanie">
     <div class="cell"><b id="full">0</b><small>pełnych puszek, które kupisz</small></div>
@@ -189,6 +225,8 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
     <div class="cell" id="c-caf"><b id="s-caf">0</b><small id="s-caf-t">kofeiny</small></div>
     <div class="cell"><b id="s-alu">0</b><small>aluminium do recyklingu</small></div>
     <div class="cell"><b id="s-days">0</b><small>przy jednej puszce dziennie</small></div>
+    <div class="cell"><b id="s-work">0</b><small>pracy za niemiecką płacę minimalną (13,90 €/h)</small></div>
+    <div class="cell"><b id="s-loop">0</b><small id="s-loop-t">puszek, jeśli oddajesz Pfand i kupujesz dalej</small></div>
   </section>
 
   <h2>Wieża z puszek</h2>
@@ -201,6 +239,7 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
   <p class="fine">Wartości przybliżone dla Monster Energy 0,5 l: 160 mg kofeiny, 55 g cukru, 235 kcal, 16,8 cm wysokości, ok. 15 g aluminium. Zalecana dzienna dawka kofeiny dla dorosłego (EFSA): do 400 mg. Nie pij wieży.</p>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<div id="flash" aria-hidden="true"><small id="flash-k">NOWA RANGA</small><b id="flash-t"></b></div>
 
 <script>
 (function(){
@@ -274,7 +313,7 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
   size(); addEventListener('resize', size);
   function rain(n){
     if(reduce) return;
-    n = Math.min(n, 60);
+    n = Math.min(n, 60, 300 - drops.length);
     for(var i=0;i<n;i++) drops.push({
       x: Math.random()*innerWidth, y: -60 - Math.random()*innerHeight*.6,
       vx: (Math.random()-.5)*2, vy: Math.random()*2, r: Math.random()*6.28, vr: (Math.random()-.5)*.3,
@@ -331,6 +370,8 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
   cansEl.addEventListener('click', function(e){
     var b = e.target.closest('button.can'); if(!b) return;
     b.classList.remove('crack','in'); void b.offsetWidth; b.classList.add('crack'); pssht(.55);
+    opened++; localStorage.setItem('mr-opened', opened); tipText();
+    var a = OPEN_AWARDS[opened]; if(a) bigFlash('ODBLOKOWANO', a);
     if(navigator.vibrate) navigator.vibrate(15);
   });
 
@@ -410,6 +451,25 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
     var days = full;
     el('s-days').textContent = days >= 730 ? num(days/365, dec(days/365))+' lat' : days >= 60 ? num(days/30.4,1)+' mies.' : num(days)+' '+pl(days,'dzień','dni','dni');
 
+    // receipt total, work hours, Pfand loop, pulse
+    el('l-qty').textContent = num(full)+' x '+eur(u);
+    el('l-tot').textContent = eur(full*u);
+    el('l-back-row').style.display = pf.checked ? '' : 'none';
+    el('l-back').textContent = '+'+eur(full*PF);
+    var hrs = p/13.90;
+    el('s-work').textContent = hrs < 1 ? num(hrs*60)+' min' : hrs < 48 ? num(hrs, dec(hrs))+' h' : num(hrs/8, dec(hrs/8))+' dni';
+    var loopN = full, money = p - full*u + full*PF;
+    if(pf.checked){
+      for(var it=0; it<200; it++){ var k = Math.floor(money/u + 1e-9); if(!k) break; loopN += k; money += k*(PF-u); }
+      el('s-loop').textContent = num(loopN);
+      el('s-loop-t').textContent = loopN > full ? 'puszek z odzyskiem Pfandu (+'+num(loopN-full)+' gratis)' : 'puszek z odzyskiem Pfandu (bez zysku)';
+    } else {
+      el('s-loop').textContent = '–';
+      el('s-loop-t').textContent = 'włącz Pfand, żeby policzyć odzysk';
+    }
+    setPulse(full);
+    countEl.classList.toggle('glitch', full >= 1000);
+
     // tower
     var h = full*HEIGHT, below = null, next = TALL[0];
     for(var i=0;i<TALL.length;i++){ if(h >= TALL[i][0]){ below = TALL[i]; next = TALL[i+1]; } }
@@ -430,11 +490,87 @@ h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppe
     // show-off effects, only when the person changed something
     if(fromUser){
       if(full > lastFull){ rain(full - lastFull); pssht(.35); pop(countEl,'pop'); }
-      if(ri > lastRank){ fanfare(); toast('Nowa ranga: '+RANKS[ri][1]); }
+      if(ri > lastRank){ fanfare(); bigFlash('NOWA RANGA', RANKS[ri][1]); }
       if(full >= 100 && lastFull < 100 && !reduce) pop(el('app'),'shake');
     }
     lastFull = full; lastRank = ri;
   }
+
+  function bigFlash(k, t){
+    if(reduce){ toast(k+': '+t); return; }
+    el('flash-k').textContent = k; el('flash-t').textContent = t; pop(el('flash'),'on');
+  }
+
+  /* ---------- opened cans counter ---------- */
+  var opened = +localStorage.getItem('mr-opened') || 0;
+  var OPEN_AWARDS = {10:'Kciuk z aluminium', 50:'Mistrz zawleczki', 100:'Syk stulecia', 500:'Tendinitis', 1000:'Ty naprawdę to robisz'};
+  function tipText(){ el('tip').textContent = opened ? 'Otwartych puszek: '+num(opened)+'. Stuknij, żeby otworzyć kolejną.' : 'Stuknij puszkę, żeby ją otworzyć.'; }
+  tipText();
+
+  /* ---------- ECG ---------- */
+  var ecg = el('ecg'), e2 = ecg.getContext('2d'), bpm = 72, ecgX = 0, ecgPhase = 0, ecgLast = 0, ecgY = null;
+  function ecgSize(){ ecg.width = ecg.clientWidth*dpr; ecg.height = ecg.clientHeight*dpr; ecgX = 0; ecgY = null; }
+  ecgSize(); addEventListener('resize', ecgSize);
+  function beat(t){ // t in 0..1 of one heartbeat, returns -1..1
+    if(t < .1) return Math.sin(t/.1*Math.PI)*.12;
+    if(t < .16) return 0;
+    if(t < .18) return -.15;
+    if(t < .21) return 1;
+    if(t < .24) return -.35;
+    if(t < .4) return 0;
+    if(t < .55) return Math.sin((t-.4)/.15*Math.PI)*.22;
+    return 0;
+  }
+  function ecgColor(){ return bpm < 140 ? '#b4f000' : bpm < 200 ? '#ffb000' : '#ff3d2e'; }
+  function ecgLoop(ts){
+    var dt = ecgLast ? Math.min(ts-ecgLast, 50) : 16; ecgLast = ts;
+    var w = ecg.width, h = ecg.height, speed = .09*dpr*dt;
+    ecgPhase += dt/1000 * bpm/60;
+    var jitter = bpm > 200 ? (Math.random()-.5)*.25 : 0;
+    var y = h/2 - (beat(ecgPhase % 1) + jitter) * h*.42;
+    e2.clearRect(ecgX, 0, 18*dpr, h);
+    e2.strokeStyle = ecgColor(); e2.lineWidth = 2*dpr; e2.lineJoin = 'round';
+    e2.beginPath(); e2.moveTo(ecgX, ecgY === null ? y : ecgY); ecgX += speed; e2.lineTo(ecgX, y); e2.stroke();
+    ecgY = y;
+    if(ecgX > w){ ecgX = 0; ecgY = null; }
+    requestAnimationFrame(ecgLoop);
+  }
+  if(!reduce) requestAnimationFrame(ecgLoop);
+  function setPulse(full){
+    bpm = Math.round(Math.min(72 + 38*Math.log2(1 + full/3), 320));
+    el('bpm').firstChild.textContent = bpm;
+    el('bpm').style.setProperty('--ecg', ecgColor());
+    el('bpm-t').textContent = bpm < 100 ? 'spokojnie' : bpm < 140 ? 'czujesz to' : bpm < 200 ? 'serce w trybie turbo' : bpm < 280 ? 'słyszysz kolory' : 'serce opuściło czat';
+  }
+
+  /* ---------- hold to pour ---------- */
+  var pourT = null, pourBtn = el('pour');
+  function pourStep(){
+    var v = parse(price.value);
+    v = v < 5 ? v + 1 : v * 1.07;
+    price.value = num(Math.min(v, 1e12), 2).replace(/\s/g,'');
+    update(true);
+    rain(2);
+  }
+  function pourStart(e){ if(e){ e.preventDefault(); if(e.pointerId !== undefined && pourBtn.setPointerCapture) pourBtn.setPointerCapture(e.pointerId); } if(pourT) return; audio(); pourBtn.classList.add('on'); pourStep(); pourT = setInterval(pourStep, 90); }
+  function pourStop(){ if(!pourT) return; clearInterval(pourT); pourT = null; pourBtn.classList.remove('on'); }
+  pourBtn.addEventListener('pointerdown', pourStart);
+  // pointer capture keeps the hold alive while the page grows under the finger
+  ['pointerup','pointercancel','lostpointercapture','blur'].forEach(function(ev){ pourBtn.addEventListener(ev, pourStop); });
+  pourBtn.addEventListener('keydown', function(e){ if(e.key === ' ' || e.key === 'Enter'){ if(!e.repeat) pourStart(e); } });
+  pourBtn.addEventListener('keyup', pourStop);
+  pourBtn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  /* ---------- secret: tap the title 5 times ---------- */
+  var taps = [], monsterT = null;
+  el('title').addEventListener('click', function(){
+    var now = Date.now(); taps = taps.filter(function(t){ return now - t < 2000; }); taps.push(now);
+    if(taps.length < 5) return;
+    taps = [];
+    document.body.classList.add('monster'); bigFlash('ODBLOKOWANO', 'Tryb potwora'); fanfare();
+    for(var i=0;i<5;i++) setTimeout(function(){ rain(60); pssht(.3); }, i*250);
+    clearTimeout(monsterT); monsterT = setTimeout(function(){ document.body.classList.remove('monster'); }, 8000);
+  });
 
   var toastT;
   function toast(t){ var e = el('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ e.classList.remove('on'); }, 2200); }
