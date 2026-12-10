@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Monster Rechner</title>
-<meta name="claude:search" content="Mały przelicznik: wpisujesz cenę w euro i widzisz, ile puszek Monster Energy to jest w Edece (1,59 € plus 0,25 € Pfand). Duży licznik, rząd napełniających się puszek i rozbicie w stylu paragonu. Ciemna strona z jadowicie zielonymi akcentami. Znany też jako kalkulator puszek.">
 <meta name="theme-color" content="#0a0b09">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,7 +16,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Courier+Prime:wght@400;700&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* layout idea: dark stage, left aligned; a paper Kassenbon slip holds the input, giant count sits below with a row of cans */
 :root{
   --bg:#0a0b09;
   --panel:#141610;
@@ -26,6 +24,7 @@
   --paper:#e9ece4;
   --ink:#10120d;
   --muted:#8b9283;
+  --heat:0;
   --display:'Big Shoulders Display','Impact','Arial Narrow',sans-serif;
   --body:'Archivo','Helvetica Neue',Arial,sans-serif;
   --receipt:'Courier Prime','Courier New',monospace;
@@ -33,22 +32,27 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
+body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100vh;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+/* green glow that grows with the number of cans */
+body::before{content:"";position:fixed;inset:-20%;pointer-events:none;z-index:-1;
+  background:radial-gradient(closest-side at 50% 60%,rgba(180,240,0,calc(.04 + var(--heat)*.22)),transparent 70%);
+  animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.08);opacity:.75}}
+#rain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 
-<style>
 .wrap{max-width:560px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(56px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:28px}
-.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .top h1{font-family:var(--display);font-weight:900;font-size:30px;letter-spacing:.02em;margin:0;text-transform:uppercase;line-height:1}
-.top span{color:var(--muted);font-size:13px}
+.top h1 small{display:block;color:var(--muted);font:400 13px var(--body);text-transform:none;letter-spacing:0;margin-top:4px}
+.icon-btn{background:var(--panel);border:1px solid #2d3326;color:#f1f4ea;font:600 13px var(--body);padding:9px 12px;border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.icon-btn[aria-pressed="false"]{color:var(--muted)}
+.icon-btn:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 
 .bon{background:var(--paper);color:var(--ink);font-family:var(--receipt);padding:22px 22px 34px;
   -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;
   mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;
-  display:flex;flex-direction:column;gap:16px}
+  display:flex;flex-direction:column;gap:16px;animation:print .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-12px)}to{clip-path:inset(0 0 0 0)}}
 .bon .head{display:flex;justify-content:space-between;font-size:13px;border-bottom:2px dashed #10120d55;padding-bottom:12px}
 .field{display:flex;flex-direction:column;gap:6px}
 .field label{font-size:14px;font-weight:700}
@@ -66,30 +70,75 @@ body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;
 .lines .sum{border-top:2px dashed #10120d55;margin-top:6px;padding-top:8px;font-weight:700}
 .pfand{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
 .pfand input{width:20px;height:20px;accent-color:#2f4a00;margin:0}
+.barcode{height:34px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px,var(--ink) 4px 5px,transparent 5px 8px,var(--ink) 8px 11px,transparent 11px 12px);opacity:.85}
+.bon .foot{font-size:12px;text-align:center;letter-spacing:.08em}
 
 .result{display:flex;flex-direction:column;gap:6px}
-.count{font-family:var(--display);font-weight:900;font-size:clamp(96px,30vw,168px);line-height:.85;letter-spacing:-.01em;color:var(--green);font-variant-numeric:tabular-nums;margin:0}
+.count{font-family:var(--display);font-weight:900;font-size:clamp(96px,30vw,168px);line-height:.85;letter-spacing:-.01em;color:var(--green);font-variant-numeric:tabular-nums;margin:0;
+  text-shadow:0 0 calc(var(--heat)*40px) rgba(180,240,0,.55)}
+.count.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{40%{transform:scale(1.08) skewX(-4deg)}}
 .unit{font-family:var(--display);font-weight:800;font-size:34px;text-transform:uppercase;margin:0;letter-spacing:.03em}
 .verdict{margin:6px 0 0;color:#c9d1bd;font-size:17px;line-height:1.45;max-width:46ch}
+.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translate(-6px,2px) rotate(-.6deg)}40%{transform:translate(5px,-3px) rotate(.5deg)}60%{transform:translate(-4px,1px)}80%{transform:translate(3px,-1px)}}
+
+.rank{background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:10px;border:1px solid #2d3326}
+.rank .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.rank b{font-family:var(--display);font-size:28px;font-weight:900;text-transform:uppercase;color:var(--green);line-height:1}
+.rank small{color:var(--muted);font-size:13px}
+.bar{height:10px;background:#1d2218;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(-45deg,var(--green) 0 8px,#8fbf00 8px 16px);transition:width .5s cubic-bezier(.2,.8,.2,1);animation:stripes 1s linear infinite;background-size:22.6px 22.6px}
+@keyframes stripes{to{background-position:22.6px 0}}
 
 .cans{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end;min-height:52px}
-.can{position:relative;width:26px;height:46px;flex:none}
+.can{position:relative;width:26px;height:46px;flex:none;cursor:pointer;background:none;border:0;padding:0}
 .can svg{position:absolute;left:0;bottom:0;width:26px;height:46px}
 .can .fill{position:absolute;left:0;bottom:0;width:100%;overflow:hidden}
+.can.in{animation:drop .4s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes drop{from{transform:translateY(-30px) scale(.6);opacity:0}}
+.can.crack{animation:crack .5s}
+@keyframes crack{20%{transform:rotate(-14deg)}45%{transform:rotate(10deg) translateY(-6px)}70%{transform:rotate(-5deg)}}
 .more{font-family:var(--display);font-weight:800;font-size:26px;color:var(--green);align-self:center;margin-left:6px}
+.tip{color:var(--muted);font-size:12px;margin:-18px 0 0}
 
-.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+h2{font-family:var(--display);font-weight:900;font-size:22px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 -14px}
+.split,.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cell{background:var(--panel);padding:14px 16px;border-left:4px solid var(--green)}
 .cell b{display:block;font-family:var(--display);font-size:34px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .cell small{color:var(--muted);font-size:13px}
-@media (max-width:420px){.split{grid-template-columns:1fr}.money input{font-size:44px}}
-</style>
+.cell.warn{border-left-color:#ff5a36}
+.cell.warn b{color:#ff8a6b}
 
-<main class="wrap">
-  <div class="top"><h1>Monster Rechner</h1><span>ceny z Edeki</span></div>
+.tower{background:var(--panel);padding:16px;display:grid;grid-template-columns:54px 1fr;gap:16px;align-items:end}
+.tower .stack{height:160px;background:#1d2218;position:relative;overflow:hidden}
+.tower .stack i{position:absolute;left:0;right:0;bottom:0;height:0;transition:height .6s cubic-bezier(.2,.8,.2,1);
+  background:repeating-linear-gradient(0deg,var(--green) 0 14px,#0f1209 14px 16px,#2d3326 16px 18px)}
+.tower b{display:block;font-family:var(--display);font-size:44px;font-weight:900;line-height:1;color:var(--green)}
+.tower p{margin:6px 0 0;color:#c9d1bd;font-size:15px;line-height:1.4}
+
+.share{font:900 22px var(--display);text-transform:uppercase;letter-spacing:.05em;background:var(--green);color:var(--ink);border:0;padding:16px;cursor:pointer;width:100%}
+.share:active{transform:scale(.98)}
+.share:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,40px);opacity:0;background:var(--paper);color:var(--ink);font:700 14px var(--receipt);padding:10px 16px;transition:.3s;z-index:60}
+.toast.on{transform:translate(-50%,0);opacity:1}
+.fine{color:#5c6356;font-size:11px;line-height:1.5;margin:0}
+
+@media (max-width:420px){.split,.stats{grid-template-columns:1fr}.money input{font-size:44px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+
+<main class="wrap" id="app">
+  <div class="top">
+    <h1>Monster Rechner<small>ceny z Edeki, emocje własne</small></h1>
+    <button class="icon-btn" id="snd" type="button" aria-pressed="true">Dźwięk: wł.</button>
+  </div>
 
   <section class="bon" aria-label="Wpisz cenę">
-    <div class="head"><span>EDEKA</span><span>KASSENBON</span></div>
+    <div class="head"><span>EDEKA</span><span id="clock">KASSENBON</span></div>
     <div class="field">
       <label for="price">Ile to kosztuje?</label>
       <div class="money"><input id="price" type="text" inputmode="decimal" autocomplete="off" value="20,00" aria-describedby="hint"><span>€</span></div>
@@ -100,6 +149,7 @@ body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;
       <button class="chip" type="button" data-v="50">50 €</button>
       <button class="chip" type="button" data-v="100">100 €</button>
       <button class="chip" type="button" data-v="1000">1 000 €</button>
+      <button class="chip" type="button" data-v="1000000">1 mln €</button>
     </div>
     <div class="lines" id="hint">
       <div><span>Monster 0,5 l</span><span id="l-can">1,59 €</span></div>
@@ -107,6 +157,8 @@ body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;
       <div class="sum"><span>1 puszka</span><span id="l-sum">1,84 €</span></div>
     </div>
     <label class="pfand"><input id="pf" type="checkbox" checked> Wliczaj Pfand do ceny</label>
+    <div class="barcode" aria-hidden="true"></div>
+    <div class="foot">DZIĘKUJEMY. ZAPRASZAMY PONOWNIE.</div>
   </section>
 
   <section class="result" aria-live="polite">
@@ -115,50 +167,174 @@ body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;
     <p class="verdict" id="verdict"></p>
   </section>
 
-  <div class="cans" id="cans" aria-hidden="true"></div>
+  <section class="rank" aria-label="Ranga">
+    <div class="row"><small>Twoja ranga</small><small id="r-next"></small></div>
+    <b id="r-name">Trzeźwy</b>
+    <div class="bar"><i id="r-bar"></i></div>
+  </section>
+
+  <div class="cans" id="cans"></div>
+  <p class="tip">Stuknij puszkę, żeby ją otworzyć.</p>
 
   <section class="split" aria-label="Podsumowanie">
     <div class="cell"><b id="full">0</b><small>pełnych puszek, które kupisz</small></div>
     <div class="cell"><b id="left">0,00 €</b><small>zostaje po zakupie</small></div>
   </section>
+
+  <h2>W liczbach</h2>
+  <section class="stats" aria-label="Statystyki">
+    <div class="cell"><b id="s-l">0</b><small>litrów napoju</small></div>
+    <div class="cell"><b id="s-sugar">0</b><small>cukru (11 g na 100 ml)</small></div>
+    <div class="cell"><b id="s-kcal">0</b><small>kilokalorii</small></div>
+    <div class="cell" id="c-caf"><b id="s-caf">0</b><small id="s-caf-t">kofeiny</small></div>
+    <div class="cell"><b id="s-alu">0</b><small>aluminium do recyklingu</small></div>
+    <div class="cell"><b id="s-days">0</b><small>przy jednej puszce dziennie</small></div>
+  </section>
+
+  <h2>Wieża z puszek</h2>
+  <section class="tower" aria-label="Wieża z puszek">
+    <div class="stack" aria-hidden="true"><i id="t-bar"></i></div>
+    <div><b id="t-h">0 m</b><p id="t-txt"></p></div>
+  </section>
+
+  <button class="share" id="share" type="button">Pochwal się</button>
+  <p class="fine">Wartości przybliżone dla Monster Energy 0,5 l: 160 mg kofeiny, 55 g cukru, 235 kcal, 16,8 cm wysokości, ok. 15 g aluminium. Zalecana dzienna dawka kofeiny dla dorosłego (EFSA): do 400 mg. Nie pij wieży.</p>
 </main>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 (function(){
   var CAN = 1.59, PF = 0.25;
-  var el = function(id){return document.getElementById(id)};
-  var price = el('price'), pf = el('pf'), cansEl = el('cans');
-  var shown = 0, raf = null;
+  var CAF = 160, SUGAR = 55, KCAL = 235, HEIGHT = 0.168, ALU = 15, SAFE_CAF = 400;
   var LOC = 'pl-PL';
+  var el = function(id){return document.getElementById(id)};
+  var price = el('price'), pf = el('pf'), cansEl = el('cans'), countEl = el('count');
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var shown = 0, raf = null, lastFull = 0, lastRank = 0, drawnCans = 0;
 
-  function eur(n){return n.toLocaleString(LOC,{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €'}
+  function num(v,d){return v.toLocaleString(LOC,{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+  function eur(n){return num(n,2) + ' €'}
+  function big(v,unit,bigUnit,f){return v >= f ? num(v/f, v/f < 10 ? 1 : 0)+' '+bigUnit : num(v)+' '+unit}
   function parse(s){
     s = String(s).replace(/\s/g,'').replace(/€/g,'');
     if(s.indexOf(',')>-1){ s = s.replace(/\./g,'').replace(',','.'); }
     var v = parseFloat(s);
-    return isFinite(v) && v>=0 ? v : 0;
+    return isFinite(v) && v>=0 ? Math.min(v, 1e12) : 0;
   }
+  function unit(){ return pf.checked ? CAN + PF : CAN; }
+  // Polish plural: 1 puszka, 2-4 puszki (not 12-14), else puszek
+  function pl(n,one,few,many){ var m10 = n % 10, m100 = n % 100; return n === 1 ? one : (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? few : many; }
+  function dec(v){ return v < 10 ? 1 : 0; }
+
+  /* ---------- sound (Web Audio, starts on first tap because iOS demands it) ---------- */
+  var ctx = null, soundOn = localStorage.getItem('mr-sound') !== '0', lastSnd = 0;
+  function audio(){
+    if(!ctx){ var A = window.AudioContext || window.webkitAudioContext; if(!A) return null; ctx = new A(); }
+    if(ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function pssht(vol){
+    if(!soundOn) return; var a = audio(); if(!a) return;
+    var t = a.currentTime, len = .35, buf = a.createBuffer(1, a.sampleRate*len, a.sampleRate), d = buf.getChannelData(0);
+    for(var i=0;i<d.length;i++) d[i] = (Math.random()*2-1) * Math.pow(1-i/d.length, 2.5);
+    var src = a.createBufferSource(); src.buffer = buf;
+    var f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(5200,t); f.frequency.exponentialRampToValueAtTime(1800,t+len); f.Q.value = .8;
+    var g = a.createGain(); g.gain.value = vol || .5;
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start(t);
+    // the "tk" of the tab
+    var o = a.createOscillator(), og = a.createGain(); o.type = 'square'; o.frequency.setValueAtTime(900,t); o.frequency.exponentialRampToValueAtTime(120,t+.04);
+    og.gain.setValueAtTime(.25,t); og.gain.exponentialRampToValueAtTime(.001,t+.05); o.connect(og); og.connect(a.destination); o.start(t); o.stop(t+.06);
+  }
+  function clink(){
+    if(!soundOn) return; var a = audio(); if(!a) return;
+    var now = performance.now(); if(now - lastSnd < 60) return; lastSnd = now;
+    var t = a.currentTime;
+    [2100, 3170].forEach(function(fr,i){
+      var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = fr * (0.97 + Math.random()*.06);
+      g.gain.setValueAtTime(.12/(i+1),t); g.gain.exponentialRampToValueAtTime(.0001,t+.35); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+.4);
+    });
+  }
+  function fanfare(){
+    if(!soundOn) return; var a = audio(); if(!a) return;
+    var t = a.currentTime;
+    [523.25,659.25,783.99,1046.5].forEach(function(fr,i){
+      var o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.value = fr;
+      var s = t + i*.09; g.gain.setValueAtTime(0,s); g.gain.linearRampToValueAtTime(.08,s+.02); g.gain.exponentialRampToValueAtTime(.0001,s+.5);
+      o.connect(g); g.connect(a.destination); o.start(s); o.stop(s+.55);
+    });
+  }
+  var sndBtn = el('snd');
+  function sndLabel(){ sndBtn.textContent = 'Dźwięk: ' + (soundOn ? 'wł.' : 'wył.'); sndBtn.setAttribute('aria-pressed', soundOn); }
+  sndBtn.addEventListener('click', function(){ soundOn = !soundOn; localStorage.setItem('mr-sound', soundOn ? '1' : '0'); sndLabel(); if(soundOn) pssht(.4); });
+  sndLabel();
+
+  /* ---------- falling cans on a canvas ---------- */
+  var cv = el('rain'), c2 = cv.getContext('2d'), drops = [], dpr = Math.min(window.devicePixelRatio||1, 2), looping = false;
+  function size(){ cv.width = innerWidth*dpr; cv.height = innerHeight*dpr; }
+  size(); addEventListener('resize', size);
+  function rain(n){
+    if(reduce) return;
+    n = Math.min(n, 60);
+    for(var i=0;i<n;i++) drops.push({
+      x: Math.random()*innerWidth, y: -60 - Math.random()*innerHeight*.6,
+      vx: (Math.random()-.5)*2, vy: Math.random()*2, r: Math.random()*6.28, vr: (Math.random()-.5)*.3,
+      s: .8 + Math.random()*.6, life: 1, landed: 0
+    });
+    if(!looping){ looping = true; requestAnimationFrame(loop); }
+  }
+  function drawCan(d){
+    c2.save(); c2.translate(d.x*dpr, d.y*dpr); c2.rotate(d.r); c2.scale(d.s*dpr, d.s*dpr); c2.globalAlpha = d.life;
+    c2.fillStyle = '#0f1209'; c2.strokeStyle = '#b4f000'; c2.lineWidth = 1.4;
+    c2.beginPath(); if(c2.roundRect) c2.roundRect(-10,-20,20,40,3.5); else c2.rect(-10,-20,20,40); c2.fill(); c2.stroke();
+    c2.fillStyle = '#b4f000'; c2.fillRect(-10,-6,20,9); c2.fillRect(-7.5,-22.5,15,3.5);
+    c2.restore();
+  }
+  function loop(){
+    c2.clearRect(0,0,cv.width,cv.height);
+    var floor = innerHeight - 22;
+    for(var i=drops.length-1;i>=0;i--){
+      var d = drops[i];
+      d.vy += .45; d.x += d.vx; d.y += d.vy; d.r += d.vr;
+      if(d.y > floor){
+        d.y = floor; d.vy *= -.38; d.vx *= .7; d.vr *= .6;
+        if(!d.landed && Math.abs(d.vy) > 2) clink();
+        d.landed++;
+      }
+      if(d.landed > 40) d.life -= .03;
+      if(d.life <= 0){ drops.splice(i,1); continue; }
+      drawCan(d);
+    }
+    if(drops.length) requestAnimationFrame(loop); else { looping = false; c2.clearRect(0,0,cv.width,cv.height); }
+  }
+
+  /* ---------- can row ---------- */
   function canSvg(c){
     return '<svg viewBox="0 0 26 46" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="20" height="40" rx="3.5" fill="'+c.body+'" stroke="'+c.line+'" stroke-width="1.4"/><rect x="5.5" y="0.8" width="15" height="4" rx="1.5" fill="'+c.line+'"/><rect x="3" y="17" width="20" height="9" fill="'+c.band+'"/><path d="M8 20 L11 20 L9.5 24 Z M13 20 L16 20 L14.5 24 Z" fill="'+c.body+'"/></svg>';
   }
   var DIM = {body:'#141610', line:'#2d3326', band:'#1d2218'};
   var ON  = {body:'#0f1209', line:'#b4f000', band:'#b4f000'};
-
   function renderCans(n){
-    var full = Math.floor(n), MAX = 48, html = '';
+    var full = Math.floor(n + 1e-9), MAX = 48, html = '';
     var draw = Math.min(full, MAX);
     for(var i=0;i<draw;i++){
-      html += '<div class="can">'+canSvg(ON)+'</div>';
+      html += '<button type="button" class="can'+(i >= drawnCans ? ' in' : '')+'" style="animation-delay:'+(i >= drawnCans ? (i-drawnCans)*25 : 0)+'ms" aria-label="Otwórz puszkę">'+canSvg(ON)+'</button>';
     }
+    drawnCans = draw;
     var frac = n - full;
     if(full < MAX && frac > 0.005){
       html += '<div class="can">'+canSvg(DIM)+'<div class="fill" style="height:'+Math.max(frac*100,6)+'%">'+canSvg(ON)+'</div></div>';
     }
-    if(full > MAX){ html += '<span class="more">+ '+(full-MAX).toLocaleString(LOC)+' więcej</span>'; }
+    if(full > MAX){ html += '<span class="more">+ '+num(full-MAX)+' więcej</span>'; }
     if(!html){ html = '<div class="can">'+canSvg(DIM)+'</div>'; }
     cansEl.innerHTML = html;
   }
+  cansEl.addEventListener('click', function(e){
+    var b = e.target.closest('button.can'); if(!b) return;
+    b.classList.remove('crack','in'); void b.offsetWidth; b.classList.add('crack'); pssht(.55);
+    if(navigator.vibrate) navigator.vibrate(15);
+  });
 
+  /* ---------- words ---------- */
   function unitLabel(n){
     var r = Math.round(n*10)/10;
     if(r % 1 !== 0) return 'puszki Monster';
@@ -167,7 +343,6 @@ body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;
     if(m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) return 'puszki Monster';
     return 'puszek Monster';
   }
-
   function verdict(n, p){
     if(p === 0) return 'Wpisz cenę, a zobaczysz, ile puszek za nią kupisz.';
     if(n < 1) return 'Nie starczy nawet na jedną pełną puszkę. Brakuje ci '+eur(unit()-p)+'.';
@@ -176,51 +351,120 @@ body{background:var(--bg);color:#f1f4ea;font-family:var(--body);min-height:100%;
     if(n < 12) return 'Prawie cała zgrzewka. Lodówka ci podziękuje.';
     if(n < 24) return 'Pół palety złych decyzji.';
     if(n < 100) return 'Pani z kasy w Edece zacznie cię rozpoznawać.';
-    return 'To cała półka, i jeszcze trochę.';
+    if(n < 1000) return 'To cała półka, i jeszcze trochę. Kierownik sklepu dzwoni po wsparcie.';
+    if(n < 100000) return 'Potrzebujesz ciężarówki. I kardiologa.';
+    return 'W tym momencie to już nie zakupy, to przejęcie firmy.';
   }
-  function unit(){ return pf.checked ? CAN + PF : CAN; }
+  var RANKS = [
+    [0,'Trzeźwy'],[1,'Pierwszy łyk'],[5,'Nocny marek'],[12,'Zgrzewkowy'],[24,'Baron palety'],
+    [100,'Legenda Edeki'],[1000,'Centrum dystrybucji'],[10000,'Dziedzic aluminium'],[100000,'Monster Corporation'],[1000000,'Bóg kofeiny']
+  ];
+  var TALL = [
+    [0.25,'kubek kawy'],[0.45,'kot'],[1.75,'człowiek'],[5.5,'żyrafa'],[10,'dom jednorodzinny'],[22,'Kolumna Zygmunta'],
+    [93,'Statua Wolności'],[237,'Pałac Kultury'],[330,'wieża Eiffla'],[828,'Burdż Chalifa'],[2499,'Rysy'],[8849,'Mount Everest'],
+    [100000,'granica kosmosu'],[408000,'orbita ISS'],[384400000,'Księżyc']
+  ];
+  function meters(m){ return m >= 1000 ? num(m/1000, m < 10000 ? 1 : 0)+' km' : m >= 1 ? num(m,1)+' m' : num(m*100)+' cm'; }
 
+  /* ---------- count tween ---------- */
+  function fmt(v){ return v >= 10000 ? num(Math.floor(v)) : num(v,1); }
   function tween(to){
     if(raf) cancelAnimationFrame(raf);
-    var from = shown, t0 = null, d = 380;
-    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function fmt(v){ return v.toLocaleString(LOC,{minimumFractionDigits:1,maximumFractionDigits:1}); }
-    if(reduce || Math.abs(to-from) < 0.05){ shown = to; el('count').textContent = fmt(to); return; }
+    var from = shown, t0 = null, d = 480;
+    if(reduce || Math.abs(to-from) < 0.05){ shown = to; countEl.textContent = fmt(to); return; }
     function step(ts){
       if(t0 === null) t0 = ts;
       var k = Math.min((ts-t0)/d, 1), e = 1 - Math.pow(1-k, 3);
       shown = from + (to-from)*e;
-      el('count').textContent = fmt(shown);
-      if(k < 1) raf = requestAnimationFrame(step); else { shown = to; }
+      countEl.textContent = fmt(shown);
+      if(k < 1) raf = requestAnimationFrame(step); else shown = to;
     }
     raf = requestAnimationFrame(step);
   }
+  function pop(node, cls){ node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
 
-  function update(){
+  /* ---------- main update ---------- */
+  function update(fromUser){
     var p = parse(price.value), u = unit();
-    var n = p / u, full = Math.floor(n + 1e-9), rest = p - full*u;
-    if(rest < 0) rest = 0;
+    var n = p / u, full = Math.floor(n + 1e-9), rest = Math.max(p - full*u, 0);
     el('l-can').textContent = eur(CAN);
     el('l-pf-row').style.display = pf.checked ? '' : 'none';
     el('l-sum').textContent = eur(u);
-    el('full').textContent = full.toLocaleString(LOC);
+    el('full').textContent = num(full);
     el('left').textContent = eur(rest);
     el('unit').textContent = unitLabel(n);
     el('verdict').textContent = verdict(n, p);
     renderCans(n);
     tween(n);
+    document.documentElement.style.setProperty('--heat', Math.min(Math.log10(full+1)/3, 1).toFixed(3));
+
+    // stats
+    el('s-l').textContent = num(full*0.5, full < 20 ? 1 : 0);
+    el('s-sugar').textContent = full*SUGAR >= 1e6 ? num(full*SUGAR/1e6, dec(full*SUGAR/1e6))+' t' : big(full*SUGAR,'g','kg',1000);
+    el('s-kcal').textContent = num(full*KCAL);
+    var caf = full*CAF;
+    el('s-caf').textContent = caf >= 1e6 ? num(caf/1e6, dec(caf/1e6))+' kg' : big(caf,'mg','g',1000);
+    el('s-caf-t').textContent = caf > SAFE_CAF ? 'kofeiny, czyli '+num(caf/SAFE_CAF, dec(caf/SAFE_CAF))+'x dzienny limit' : 'kofeiny, jeszcze w limicie';
+    el('c-caf').classList.toggle('warn', caf > SAFE_CAF);
+    el('s-alu').textContent = big(full*ALU,'g','kg',1000);
+    var days = full;
+    el('s-days').textContent = days >= 730 ? num(days/365, dec(days/365))+' lat' : days >= 60 ? num(days/30.4,1)+' mies.' : num(days)+' '+pl(days,'dzień','dni','dni');
+
+    // tower
+    var h = full*HEIGHT, below = null, next = TALL[0];
+    for(var i=0;i<TALL.length;i++){ if(h >= TALL[i][0]){ below = TALL[i]; next = TALL[i+1]; } }
+    el('t-h').textContent = meters(h);
+    var txt = full === 0 ? 'Na razie płasko.' :
+      (below ? 'Wyżej niż '+below[1]+' ('+meters(below[0])+').' : 'Niżej niż '+TALL[0][1]+'.') +
+      (next ? ' Do celu "'+next[1]+'" brakuje '+(function(k){ return num(k)+' '+pl(k,'puszki','puszek','puszek'); })(Math.ceil((next[0]-h)/HEIGHT))+'.' : ' Gratulacje, jesteś na Księżycu.');
+    el('t-txt').textContent = txt;
+    el('t-bar').style.height = (next ? Math.min(h/next[0],1)*100 : 100) + '%';
+
+    // rank
+    var ri = 0; for(i=0;i<RANKS.length;i++) if(full >= RANKS[i][0]) ri = i;
+    el('r-name').textContent = RANKS[ri][1];
+    var nr = RANKS[ri+1];
+    el('r-next').textContent = nr ? 'następna: '+nr[1]+' ('+num(nr[0])+')' : 'maksymalna ranga';
+    el('r-bar').style.width = (nr ? (full-RANKS[ri][0])/(nr[0]-RANKS[ri][0])*100 : 100) + '%';
+
+    // show-off effects, only when the person changed something
+    if(fromUser){
+      if(full > lastFull){ rain(full - lastFull); pssht(.35); pop(countEl,'pop'); }
+      if(ri > lastRank){ fanfare(); toast('Nowa ranga: '+RANKS[ri][1]); }
+      if(full >= 100 && lastFull < 100 && !reduce) pop(el('app'),'shake');
+    }
+    lastFull = full; lastRank = ri;
   }
 
-  price.addEventListener('input', update);
-  pf.addEventListener('change', update);
+  var toastT;
+  function toast(t){ var e = el('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ e.classList.remove('on'); }, 2200); }
+
+  price.addEventListener('input', function(){ update(true); });
+  price.addEventListener('focus', function(){ price.select(); });
+  pf.addEventListener('change', function(){ update(true); });
   document.querySelectorAll('.chip').forEach(function(b){
     b.addEventListener('click', function(){
       var v = parseFloat(b.getAttribute('data-v'));
       price.value = v.toLocaleString(LOC,{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
-      update();
+      update(true);
     });
   });
-  update();
+
+  el('share').addEventListener('click', function(){
+    var p = parse(price.value), full = Math.floor(p/unit() + 1e-9);
+    var text = eur(p)+' to '+num(full)+' '+unitLabel(full)+' w Edece. Ranga: '+el('r-name').textContent+'. Wieża: '+el('t-h').textContent+'.';
+    if(navigator.share){ navigator.share({title:'Monster Rechner', text:text, url:location.href}).catch(function(){}); }
+    else if(navigator.clipboard){ navigator.clipboard.writeText(text+' '+location.href).then(function(){ toast('Skopiowano do schowka'); }); }
+    else toast(text);
+  });
+
+  // receipt clock
+  function clock(){ var d = new Date(); el('clock').textContent = d.toLocaleDateString(LOC)+' '+d.toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'}); }
+  clock(); setInterval(clock, 30000);
+
+  update(false);
+  // a small welcome shower so the page shows what it does
+  setTimeout(function(){ rain(Math.min(lastFull, 12)); }, 500);
 })();
 </script>
 <script>
